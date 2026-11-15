@@ -71,13 +71,13 @@ dependencies {
     api("io.github.java-diff-utils:java-diff-utils")
 
     compileOnly("org.jetbrains:annotations")
-    compileOnly("org.projectlombok:lombok")
+    compileOnly("org.projectlombok:lombok:1.18.42") // newer than LT 6.8 BOM (1.18.34): needed for javac 21+
     annotationProcessor(platform("org.languagetool:languagetool-parent:6.8"))
-    annotationProcessor("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok:1.18.42") // newer than LT 6.8 BOM (1.18.34): needed for javac 21+
     testFixturesCompileOnly("org.jetbrains:annotations")
-    testFixturesCompileOnly("org.projectlombok:lombok")
+    testFixturesCompileOnly("org.projectlombok:lombok:1.18.42") // newer than LT 6.8 BOM (1.18.34): needed for javac 21+
     testFixturesAnnotationProcessor(platform("org.languagetool:languagetool-parent:6.8"))
-    testFixturesAnnotationProcessor("org.projectlombok:lombok")
+    testFixturesAnnotationProcessor("org.projectlombok:lombok:1.18.42") // newer than LT 6.8 BOM (1.18.34): needed for javac 21+
 
     testFixturesApi("junit:junit")
     testFixturesApi("org.mockito:mockito-core")

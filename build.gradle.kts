@@ -8,11 +8,11 @@ plugins {
 // Shared setup for the vendored LanguageTool modules (lt/*), mirroring LT's Maven build.
 subprojects {
     plugins.withId("java-library") {
-        extensions.configure<JavaPluginExtension> {
-            toolchain.languageVersion = JavaLanguageVersion.of(17)
-        }
         tasks.withType<JavaCompile>().configureEach {
             options.encoding = "UTF-8"
+            // Target Java 17 with whatever JDK runs Gradle (no toolchain lookup/provisioning,
+            // which fails on F-Droid's build server).
+            options.release = 17
         }
         tasks.withType<Test>().configureEach {
             useJUnit()
