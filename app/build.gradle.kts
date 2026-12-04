@@ -49,6 +49,10 @@ android {
     }
 }
 
+// The ART baseline profile (assets/dexopt/baseline.prof/.profm) differs between machines,
+// which breaks F-Droid's reproducible-build check.
+tasks.matching { it.name.contains("ArtProfile") }.configureEach { enabled = false }
+
 // JAXB implementations come in transitively (segment, LT core) but LanguageTool never uses them,
 // and their overlapping copies of com.sun.istack/com.sun.xml.bind classes break dexing.
 configurations.configureEach {
