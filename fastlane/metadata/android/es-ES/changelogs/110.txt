@@ -1,0 +1,1 @@
+Novedad: selecciona texto en cualquier aplicación y elige Revisar. Better Type lo abre con los errores subrayados en los colores de LanguageTool. Toca un error para ver qué está mal, elige una sugerencia, ignóralo o añade la palabra al diccionario, y guarda el texto corregido de vuelta en la aplicación.

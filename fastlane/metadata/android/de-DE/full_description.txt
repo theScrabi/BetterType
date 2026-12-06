@@ -3,6 +3,7 @@ Better Type ist eine Android-Rechtschreibprüfung, die <a href="https://language
 <b>Funktionen</b>
 <ul>
 <li>Rechtschreib- und Grammatikprüfung über Androids Rechtschreibprüfungsdienst, daher funktioniert sie in jeder App</li>
+<li>Markiere Text in einer beliebigen App und wähle Prüfen: Better Type öffnet ihn mit Fehlern, die in den Farben von LanguageTool unterstrichen sind. Tippe auf einen Fehler, um zu sehen, was falsch ist und wie du ihn korrigierst, bearbeite den Text und speichere ihn zurück</li>
 <li>Läuft komplett offline, nichts verlässt dein Gerät</li>
 <li>Englisch, Deutsch, Französisch und Spanisch</li>
 <li>Wähle, welche Sprachen geladen werden; die Sprache deines Textes wird automatisch erkannt</li>

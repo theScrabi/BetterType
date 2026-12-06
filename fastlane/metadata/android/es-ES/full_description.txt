@@ -3,6 +3,7 @@ Better Type es un corrector ortográfico del sistema para Android que ejecuta <a
 <b>Funciones</b>
 <ul>
 <li>Corrección ortográfica y gramatical a través del servicio de corrector ortográfico de Android, así que funciona en cualquier aplicación</li>
+<li>Selecciona texto en cualquier aplicación y elige Revisar: Better Type lo abre con los errores subrayados en los colores de LanguageTool. Toca un error para ver qué está mal y cómo corregirlo, edita el texto y guárdalo de vuelta</li>
 <li>Funciona totalmente sin conexión, nada sale de tu dispositivo</li>
 <li>Inglés, alemán, francés y español</li>
 <li>Elige qué idiomas cargar; el idioma de tu texto se detecta automáticamente</li>

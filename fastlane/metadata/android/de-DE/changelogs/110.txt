@@ -1,0 +1,1 @@
+Neu: Markiere Text in einer beliebigen App und wähle Prüfen. Better Type öffnet ihn mit Fehlern, die in den Farben von LanguageTool unterstrichen sind. Tippe auf einen Fehler, um zu sehen, was falsch ist, übernimm einen Vorschlag, ignoriere ihn oder füge das Wort zum Wörterbuch hinzu, und speichere den korrigierten Text zurück in die App.
