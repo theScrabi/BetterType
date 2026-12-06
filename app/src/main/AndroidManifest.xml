@@ -30,6 +30,23 @@
             </intent-filter>
         </activity>
 
+        <!-- "Check" in the text selection menu. Runs in the engine process to use its loaded languages. -->
+        <activity
+            android:name=".CheckActivity"
+            android:process=":lt"
+            android:exported="true"
+            android:label="@string/check_action"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.BetterType"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".BetterTypeSpellCheckerService"
             android:process=":lt"

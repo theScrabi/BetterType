@@ -8,6 +8,7 @@ import org.languagetool.JLanguageTool
 import org.languagetool.Language
 import org.languagetool.Languages
 import org.languagetool.ResultCache
+import org.languagetool.rules.RuleMatch
 import org.languagetool.rules.spelling.hunspell.AndroidHunspellDictionary
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -56,6 +57,32 @@ object LtLanguages {
         return checkers.computeIfAbsent(Languages.getLanguageForLocale(locale)) {
             JLanguageTool(it, null, ResultCache(1000))
         }
+    }
+
+    /**
+     * The checker for [text]: the [requested] language, unless the text is clearly written in another enabled one.
+     * Null when every language is switched off. Loading a language takes seconds, so never call this on the main thread.
+     */
+    fun checkerFor(context: Context, text: String, requested: Locale): JLanguageTool? {
+        val enabled = enabled(context)
+        if (enabled.isEmpty()) return null
+        val preferred = requested.language.takeIf { it in enabled } ?: enabled.first()
+        val code = LanguageGuesser.guess(text, enabled, preferred)
+        return checkerFor(if (code == requested.language) requested else localeFor(context, code))
+    }
+
+    /** [spellers] are the IDs of the dictionary-based spelling rules, to tell typos from grammar errors. */
+    class CheckResult(val matches: List<RuleMatch>, val spellers: Set<String>)
+
+    /** Checks [text], leaving out words from the user's personal dictionary. */
+    fun check(context: Context, text: String, requested: Locale): CheckResult {
+        val lt = checkerFor(context, text, requested) ?: return CheckResult(emptyList(), emptySet())
+        // Matches from the result cache carry a stand-in rule that always says it isn't a speller, so go by rule ID.
+        val spellers = lt.allActiveRules.filter { it.isDictionaryBasedSpellingRule }.mapTo(HashSet()) { it.id }
+        val matches = synchronized(lt) { lt.check(text) }.filterNot { match ->
+            PersonalDictionary.contains(context, text.substring(match.fromPos, match.toPos))
+        }
+        return CheckResult(matches, spellers)
     }
 
     /** A language's name in the user's language, e.g. "Deutsch (Österreich)" for de-AT on a German phone. */

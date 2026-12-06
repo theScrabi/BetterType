@@ -22,4 +22,13 @@
     <string name="licenses_intro">Better Type es software libre bajo la GNU General Public License v3.0 o posterior.\n\nContiene:</string>
     <string name="licenses_outro">Código fuente y textos completos de las licencias: consulta LICENSE y NOTICE.md en el repositorio del código fuente.</string>
     <string name="close">Cerrar</string>
+
+    <!-- Text selection menu entry and its editor -->
+    <string name="check_action">Revisar</string>
+    <string name="save">Guardar</string>
+    <string name="share">Compartir</string>
+    <string name="cancel">Cancelar</string>
+    <string name="checking">Revisando…</string>
+    <string name="ignore">Ignorar</string>
+    <string name="add_to_dictionary">Añadir al diccionario</string>
 </resources>
