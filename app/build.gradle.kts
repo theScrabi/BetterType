@@ -15,8 +15,8 @@ android {
         applicationId = "org.schabi.bettertype"
         minSdk = 31
         targetSdk = 37
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 110
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
