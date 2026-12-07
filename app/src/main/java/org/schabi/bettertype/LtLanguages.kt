@@ -64,19 +64,28 @@ object LtLanguages {
      * Null when every language is switched off. Loading a language takes seconds, so never call this on the main thread.
      */
     fun checkerFor(context: Context, text: String, requested: Locale): JLanguageTool? {
+        val code = languageFor(context, text, requested) ?: return null
+        return checkerFor(localeFor(context, code, requested))
+    }
+
+    /** The enabled language [text] is written in, as a short code; null when every language is switched off. */
+    fun languageFor(context: Context, text: String, requested: Locale): String? {
         val enabled = enabled(context)
         if (enabled.isEmpty()) return null
         val preferred = requested.language.takeIf { it in enabled } ?: enabled.first()
-        val code = LanguageGuesser.guess(text, enabled, preferred)
-        return checkerFor(if (code == requested.language) requested else localeFor(context, code))
+        return LanguageGuesser.guess(text, enabled, preferred)
     }
+
+    private fun localeFor(context: Context, code: String, requested: Locale): Locale =
+        if (code == requested.language) requested else localeFor(context, code)
 
     /** [spellers] are the IDs of the dictionary-based spelling rules, to tell typos from grammar errors. */
     class CheckResult(val matches: List<RuleMatch>, val spellers: Set<String>)
 
-    /** Checks [text], leaving out words from the user's personal dictionary. */
-    fun check(context: Context, text: String, requested: Locale): CheckResult {
-        val lt = checkerFor(context, text, requested) ?: return CheckResult(emptyList(), emptySet())
+    /** Checks [text] in [language] (a short code), leaving out words from the user's personal dictionary. */
+    fun check(context: Context, text: String, requested: Locale, language: String? = null): CheckResult {
+        val code = language ?: languageFor(context, text, requested) ?: return CheckResult(emptyList(), emptySet())
+        val lt = checkerFor(localeFor(context, code, requested))
         // Matches from the result cache carry a stand-in rule that always says it isn't a speller, so go by rule ID.
         val spellers = lt.allActiveRules.filter { it.isDictionaryBasedSpellingRule }.mapTo(HashSet()) { it.id }
         val matches = synchronized(lt) { lt.check(text) }.filterNot { match ->
@@ -90,6 +99,15 @@ object LtLanguages {
 
     /** The languages the user can switch on and off, as LanguageTool short codes. */
     val SUPPORTED = listOf("en", "de", "fr", "es")
+
+    /** One flag per language, whatever variant is checked; English gets the Union Jack. */
+    fun flag(code: String): String = when (code) {
+        "en" -> "🇬🇧"
+        "de" -> "🇩🇪"
+        "fr" -> "🇫🇷"
+        "es" -> "🇪🇸"
+        else -> ""
+    }
 
     private fun settings(context: Context) = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 

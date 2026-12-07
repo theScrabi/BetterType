@@ -39,6 +39,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -202,6 +204,10 @@ private fun CheckScreen(original: String, readOnly: Boolean, onCancel: () -> Uni
     val ignored = remember { mutableStateListOf<Pair<String, String>>() }
     var checking by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Issue?>(null) }
+    // The language picked in the menu; until then the one guessed from the text is shown and used.
+    var chosen by remember { mutableStateOf<String?>(null) }
+    var guessed by remember { mutableStateOf<String?>(null) }
+    var checkedText by remember { mutableStateOf<String?>(null) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var visibleBottom by remember { mutableStateOf(Int.MAX_VALUE) }
     val focusRequester = remember { FocusRequester() }
@@ -232,15 +238,21 @@ private fun CheckScreen(original: String, readOnly: Boolean, onCancel: () -> Uni
             keyboard?.show()
         }
     }
-    LaunchedEffect(text) {
-        if (issues.isNotEmpty() || text != original) delay(600) // wait until the user stops typing
+    LaunchedEffect(text, chosen) {
+        // Wait until the user stops typing; a newly chosen language is checked right away.
+        if (checkedText != null && text != checkedText) delay(600)
         checking = true
         try {
             val result = withContext(Dispatchers.Default) {
-                runCatching { LtLanguages.check(context, text, Locale.getDefault()) }
+                runCatching {
+                    val code = chosen ?: LtLanguages.languageFor(context, text, Locale.getDefault())
+                    withContext(Dispatchers.Main) { guessed = code }
+                    LtLanguages.check(context, text, Locale.getDefault(), code)
+                }
             }
             result.onSuccess { r -> issues = r.matches.map { it.toIssue(r.spellers) } }
                 .onFailure { Log.e("BetterType", "LanguageTool check failed", it) }
+            checkedText = text
         } finally {
             checking = false
         }
@@ -313,10 +325,39 @@ private fun CheckScreen(original: String, readOnly: Boolean, onCancel: () -> Uni
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                (chosen ?: guessed)?.let { current ->
+                    LanguageButton(current, LtLanguages.enabled(context) - current) { code ->
+                        chosen = code
+                        open = null
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { onDone(text) }) { Text(stringResource(if (readOnly) R.string.share else R.string.save)) }
+            }
+        }
+    }
+}
+
+private fun languageLabel(code: String) = "${LtLanguages.displayName(Locale.forLanguageTag(code))} ${LtLanguages.flag(code)}"
+
+/** The language the text is checked in; opens a menu with the user's other enabled languages. */
+@Composable
+private fun LanguageButton(current: String, others: Set<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }, enabled = others.isNotEmpty()) { Text(languageLabel(current)) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (code in LtLanguages.SUPPORTED.filter { it in others }) {
+                DropdownMenuItem(
+                    text = { Text(languageLabel(code)) },
+                    onClick = {
+                        expanded = false
+                        onSelect(code)
+                    },
+                )
             }
         }
     }
