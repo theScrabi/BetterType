@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +43,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,6 +96,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import org.languagetool.rules.ITSIssueType
 import org.languagetool.rules.RuleMatch
@@ -130,7 +131,9 @@ class CheckActivity : ComponentActivity() {
         setContent {
             BetterTypeTheme {
                 CheckScreen(
-                    original, shareOnly, onCancel = ::finish,
+                    original, shareOnly,
+                    // Only the "Check" menu item returns to an app; from the launcher or share menu, Back is enough.
+                    onCancel = if (intent.action == Intent.ACTION_PROCESS_TEXT) ::finish else null,
                     onSettings = { startActivity(Intent(this, MainActivity::class.java)) },
                 ) { text ->
                     if (shareOnly) {
@@ -226,7 +229,7 @@ private fun addToDictionary(context: Context, word: String) {
 private fun CheckScreen(
     original: String,
     readOnly: Boolean,
-    onCancel: () -> Unit,
+    onCancel: (() -> Unit)?,
     onSettings: () -> Unit,
     onDone: (String) -> Unit,
 ) {
@@ -279,6 +282,9 @@ private fun CheckScreen(
         // Wait until the user stops typing; a newly chosen language is checked right away.
         if (checkedText != null && text != checkedText) delay(600)
         progress = Progress.Checking
+        // A check blocked on a loading language can't be interrupted, so a replaced check still finishes later. Only
+        // the current one may touch the progress, else a finished old check hides the new one's progress.
+        val current = coroutineContext.job
         try {
             val result = withContext(Dispatchers.Default) {
                 runCatching {
@@ -288,14 +294,16 @@ private fun CheckScreen(
                         if (code != null && !LtLanguages.isReady(context, code, Locale.getDefault())) progress = Progress.Loading
                     }
                     // Snapshot state may be written from any thread.
-                    LtLanguages.check(context, text, Locale.getDefault(), code) { progress = Progress.Checking }
+                    LtLanguages.check(context, text, Locale.getDefault(), code) {
+                        if (current.isActive) progress = Progress.Checking
+                    }
                 }
             }
             result.onSuccess { r -> issues = r.matches.map { it.toIssue(r.spellers) } }
                 .onFailure { Log.e("BetterType", "LanguageTool check failed", it) }
             checkedText = text
         } finally {
-            progress = null
+            if (current.isActive) progress = null
         }
     }
 
@@ -377,8 +385,10 @@ private fun CheckScreen(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-                Spacer(Modifier.width(8.dp))
+                if (onCancel != null) {
+                    TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+                    Spacer(Modifier.width(8.dp))
+                }
                 Button(onClick = { onDone(text) }) { Text(stringResource(if (readOnly) R.string.share else R.string.save)) }
             }
         }
@@ -393,20 +403,32 @@ private fun LanguageButton(current: String, others: Set<String>, onSelect: (Stri
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }, enabled = others.isNotEmpty()) { Text(languageLabel(current)) }
-        // Not focusable, so the text field keeps the focus and the keyboard stays open.
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            properties = PopupProperties(focusable = false),
-        ) {
-            for (code in LtLanguages.SUPPORTED.filter { it in others }) {
-                DropdownMenuItem(
-                    text = { Text(languageLabel(code)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(code)
-                    },
-                )
+        // Material's DropdownMenu picks its own spot and sometimes ends up far above the button, so this popup sits
+        // right on top of it. Not focusable, so the text field keeps the focus and the keyboard stays open.
+        if (expanded) {
+            Popup(
+                popupPositionProvider = AboveAnchor,
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = false),
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shadowElevation = 3.dp,
+                    tonalElevation = 3.dp,
+                ) {
+                    Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp)) {
+                        for (code in LtLanguages.SUPPORTED.filter { it in others }) {
+                            DropdownMenuItem(
+                                text = { Text(languageLabel(code)) },
+                                onClick = {
+                                    expanded = false
+                                    onSelect(code)
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -454,6 +476,15 @@ private fun wordBounds(l: TextLayoutResult, issue: Issue): IntRect {
 }
 
 /** Below the word if the popup fits above the bottom of the visible text area (keyboard!), else above it. */
+/** Puts the popup's bottom on the anchor's top, left-aligned; below the anchor if there is no room above. */
+private object AboveAnchor : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val x = anchorBounds.left.coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val above = anchorBounds.top - popupContentSize.height
+        return IntOffset(x, if (above >= 0) above else anchorBounds.bottom)
+    }
+}
+
 private class IssuePositionProvider(private val word: IntRect, private val visibleBottom: Int, private val margin: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
