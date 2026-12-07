@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -382,7 +383,12 @@ private fun LanguageButton(current: String, others: Set<String>, onSelect: (Stri
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }, enabled = others.isNotEmpty()) { Text(languageLabel(current)) }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        // Not focusable, so the text field keeps the focus and the keyboard stays open.
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            properties = PopupProperties(focusable = false),
+        ) {
             for (code in LtLanguages.SUPPORTED.filter { it in others }) {
                 DropdownMenuItem(
                     text = { Text(languageLabel(code)) },
