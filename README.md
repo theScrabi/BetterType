@@ -6,8 +6,9 @@ An Android system spell checker that runs [LanguageTool](https://languagetool.or
 Grammar and spelling checks in every text field, no server, no network.
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="270" alt="Better Type settings">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="270" alt="Better Type's editor explaining a grammar error and suggesting a fix">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="270" alt="Better Type underlining spelling and grammar errors in a messaging app">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="270" alt="Better Type settings">
 </p>
 
 ## Features
