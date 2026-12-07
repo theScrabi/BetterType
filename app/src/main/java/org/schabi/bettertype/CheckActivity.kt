@@ -149,6 +149,11 @@ class CheckActivity : ComponentActivity() {
     }
 }
 
+private enum class Progress(val label: Int) {
+    Loading(R.string.loading_engine),
+    Checking(R.string.checking),
+}
+
 private enum class Kind(val color: Color) {
     // LanguageTool's colors: red for spelling, amber for grammar, blue for style.
     Spelling(Color(0xFFE5484D)),
@@ -233,7 +238,8 @@ private fun CheckScreen(
     var issues by remember { mutableStateOf(emptyList<Issue>()) }
     // Ignored for this session: a rule's finding on a given piece of text.
     val ignored = remember { mutableStateListOf<Pair<String, String>>() }
-    var checking by remember { mutableStateOf(false) }
+    // Null when idle; else whether a check is running or still waiting for its language to load.
+    var progress by remember { mutableStateOf<Progress?>(null) }
     var open by remember { mutableStateOf<Issue?>(null) }
     // The language picked in the menu; until then the one guessed from the text is shown and used.
     var chosen by remember { mutableStateOf<String?>(null) }
@@ -272,20 +278,24 @@ private fun CheckScreen(
     LaunchedEffect(text, chosen) {
         // Wait until the user stops typing; a newly chosen language is checked right away.
         if (checkedText != null && text != checkedText) delay(600)
-        checking = true
+        progress = Progress.Checking
         try {
             val result = withContext(Dispatchers.Default) {
                 runCatching {
                     val code = chosen ?: LtLanguages.languageFor(context, text, Locale.getDefault())
-                    withContext(Dispatchers.Main) { guessed = code }
-                    LtLanguages.check(context, text, Locale.getDefault(), code)
+                    withContext(Dispatchers.Main) {
+                        guessed = code
+                        if (code != null && !LtLanguages.isReady(context, code, Locale.getDefault())) progress = Progress.Loading
+                    }
+                    // Snapshot state may be written from any thread.
+                    LtLanguages.check(context, text, Locale.getDefault(), code) { progress = Progress.Checking }
                 }
             }
             result.onSuccess { r -> issues = r.matches.map { it.toIssue(r.spellers) } }
                 .onFailure { Log.e("BetterType", "LanguageTool check failed", it) }
             checkedText = text
         } finally {
-            checking = false
+            progress = null
         }
     }
 
@@ -294,10 +304,10 @@ private fun CheckScreen(
         Column(Modifier.safeDrawingPadding().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (checking) {
+                progress?.let {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.checking), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(it.label), style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(onClick = onSettings) {
                     Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings))

@@ -29,6 +29,7 @@
     <string name="share">Teilen</string>
     <string name="cancel">Abbrechen</string>
     <string name="checking">Wird geprüft…</string>
+    <string name="loading_engine">Engine wird geladen…</string>
     <string name="ignore">Ignorieren</string>
     <string name="add_to_dictionary">Zum Wörterbuch hinzufügen</string>
     <string name="settings">Einstellungen</string>

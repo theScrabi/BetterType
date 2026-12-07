@@ -29,6 +29,7 @@
     <string name="share">Compartir</string>
     <string name="cancel">Cancelar</string>
     <string name="checking">Revisando…</string>
+    <string name="loading_engine">Cargando motor…</string>
     <string name="ignore">Ignorar</string>
     <string name="add_to_dictionary">Añadir al diccionario</string>
     <string name="settings">Ajustes</string>

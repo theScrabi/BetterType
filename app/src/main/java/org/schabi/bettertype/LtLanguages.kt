@@ -82,13 +82,21 @@ object LtLanguages {
     /** [spellers] are the IDs of the dictionary-based spelling rules, to tell typos from grammar errors. */
     class CheckResult(val matches: List<RuleMatch>, val spellers: Set<String>)
 
-    /** Checks [text] in [language] (a short code), leaving out words from the user's personal dictionary. */
-    fun check(context: Context, text: String, requested: Locale, language: String? = null): CheckResult {
+    /**
+     * Checks [text] in [language] (a short code), leaving out words from the user's personal dictionary.
+     * [onStart] runs once the language is loaded and the check itself begins.
+     */
+    fun check(
+        context: Context, text: String, requested: Locale, language: String? = null, onStart: () -> Unit = {},
+    ): CheckResult {
         val code = language ?: languageFor(context, text, requested) ?: return CheckResult(emptyList(), emptySet())
         val lt = checkerFor(localeFor(context, code, requested))
         // Matches from the result cache carry a stand-in rule that always says it isn't a speller, so go by rule ID.
         val spellers = lt.allActiveRules.filter { it.isDictionaryBasedSpellingRule }.mapTo(HashSet()) { it.id }
-        val matches = synchronized(lt) { lt.check(text) }.filterNot { match ->
+        val matches = synchronized(lt) {
+            onStart()
+            lt.check(text).also { ready.add(lt.language) }
+        }.filterNot { match ->
             PersonalDictionary.contains(context, text.substring(match.fromPos, match.toPos))
         }
         return CheckResult(matches, spellers)
@@ -148,6 +156,17 @@ object LtLanguages {
     }
 
     private val warmed = ConcurrentHashMap.newKeySet<Language>()
+
+    /** Languages that are loaded and have run their first check, so checking them is quick. */
+    private val ready = ConcurrentHashMap.newKeySet<Language>()
+
+    /**
+     * Whether [language] (a short code) is loaded, so a check needn't wait for it. Cheap enough for the main thread:
+     * [all] is already initialized once anything is ready.
+     */
+    fun isReady(context: Context, language: String, requested: Locale): Boolean =
+        ready.isNotEmpty() && Languages.getLanguageForLocale(localeFor(context, language, requested)) in ready
+
     private lateinit var loadTimes: SharedPreferences
 
     /** The language being loaded and when that started; only the warm-up thread writes it. */
@@ -187,6 +206,7 @@ object LtLanguages {
                 val lt = checkerFor(locale)
                 // The made-up word also initializes suggestion generation, which only happens for the first typo.
                 synchronized(lt) { lt.check("Warm-up qxzv.") }
+                ready.add(language)
                 loadTimes.edit().putLong(language.shortCodeWithCountryAndVariant, SystemClock.elapsedRealtime() - start).apply()
             } catch (e: Exception) {
                 Log.e("BetterType", "Warm-up for $locale failed", e)
