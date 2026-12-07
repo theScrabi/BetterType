@@ -1,1 +1,3 @@
 New: select text in any app and choose Check. Better Type opens it with mistakes underlined in LanguageTool's colors. Tap a mistake to see what is wrong, pick a suggestion, ignore it or add the word to your dictionary, then save the corrected text back into the app.
+
+You can also share text to Better Type, or open the app and type right away: the editor is now its start screen. Pick the language with the button at the top.

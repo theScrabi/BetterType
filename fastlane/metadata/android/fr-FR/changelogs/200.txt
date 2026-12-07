@@ -1,1 +1,3 @@
 Nouveau : sélectionnez du texte dans n'importe quelle application et choisissez Vérifier. Better Type l'ouvre avec les fautes soulignées aux couleurs de LanguageTool. Touchez une faute pour voir ce qui ne va pas, choisissez une suggestion, ignorez-la ou ajoutez le mot au dictionnaire, puis enregistrez le texte corrigé dans l'application.
+
+Partagez aussi du texte avec Better Type ; l'application s'ouvre désormais sur l'éditeur. Choisissez la langue en haut.
