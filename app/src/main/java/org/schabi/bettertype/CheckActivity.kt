@@ -1,6 +1,7 @@
 package org.schabi.bettertype
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -92,8 +93,8 @@ import org.schabi.bettertype.ui.theme.BetterTypeTheme
 import java.util.Locale
 
 /**
- * Opened from the text selection menu ("Check"): the selected text in an editor that marks LanguageTool's findings.
- * Runs in the engine process, so it uses the languages the spell checker already has loaded.
+ * Opened from the text selection menu ("Check") or the share menu: the text in an editor that marks LanguageTool's
+ * findings. Runs in the engine process, so it uses the languages the spell checker already has loaded.
  */
 class CheckActivity : ComponentActivity() {
 
@@ -101,15 +102,19 @@ class CheckActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         KeepAliveService.start(this)
-        val original = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-        // Read-only text (a web page, a received message) can't be replaced, so it can only be shared.
-        val readOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        val shared = intent.action == Intent.ACTION_SEND
+        val original = intent.getCharSequenceExtra(if (shared) Intent.EXTRA_TEXT else Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
+        // Shared text and read-only selections (a web page, a received message) can't be replaced, only shared on.
+        val shareOnly = shared || intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
         setContent {
             BetterTypeTheme {
-                CheckScreen(original, readOnly, onCancel = ::finish, onDone = { text ->
-                    if (readOnly) {
+                CheckScreen(original, shareOnly, onCancel = ::finish, onDone = { text ->
+                    if (shareOnly) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                        startActivity(Intent.createChooser(send, null))
+                        // Better Type itself is a share target now; don't offer it for its own result.
+                        val chooser = Intent.createChooser(send, null)
+                            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, CheckActivity::class.java)))
+                        startActivity(chooser)
                     } else {
                         setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, text))
                         finish()

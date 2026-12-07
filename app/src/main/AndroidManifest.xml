@@ -30,7 +30,7 @@
             </intent-filter>
         </activity>
 
-        <!-- "Check" in the text selection menu. Runs in the engine process to use its loaded languages. -->
+        <!-- "Check" in the text selection menu and the share menu. Runs in the engine process to use its loaded languages. -->
         <activity
             android:name=".CheckActivity"
             android:process=":lt"
@@ -42,6 +42,11 @@
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
