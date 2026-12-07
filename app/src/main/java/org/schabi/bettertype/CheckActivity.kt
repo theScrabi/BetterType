@@ -1,9 +1,12 @@
 package org.schabi.bettertype
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.UserDictionary
 import android.util.Log
@@ -41,6 +44,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -53,6 +58,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -104,13 +111,27 @@ class CheckActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         KeepAliveService.start(this)
-        val shared = intent.action == Intent.ACTION_SEND
-        val original = intent.getCharSequenceExtra(if (shared) Intent.EXTRA_TEXT else Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-        // Shared text and read-only selections (a web page, a received message) can't be replaced, only shared on.
-        val shareOnly = shared || intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        val original = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            else -> null // opened from the launcher
+        }?.toString().orEmpty()
+        // Only an editable selection can be replaced. Shared text, read-only selections (a web page, a received
+        // message) and text written after opening the app can only be shared on.
+        val shareOnly = intent.action != Intent.ACTION_PROCESS_TEXT ||
+            intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+        // The keep-alive notification shows how far the languages have loaded; this is the app's start screen now.
+        if (intent.action == Intent.ACTION_MAIN && Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+        }
         setContent {
             BetterTypeTheme {
-                CheckScreen(original, shareOnly, onCancel = ::finish, onDone = { text ->
+                CheckScreen(
+                    original, shareOnly, onCancel = ::finish,
+                    onSettings = { startActivity(Intent(this, MainActivity::class.java)) },
+                ) { text ->
                     if (shareOnly) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                         // Better Type itself is a share target now; don't offer it for its own result.
@@ -121,7 +142,7 @@ class CheckActivity : ComponentActivity() {
                         setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, text))
                         finish()
                     }
-                })
+                }
             }
         }
     }
@@ -196,9 +217,18 @@ private fun addToDictionary(context: Context, word: String) {
 }
 
 @Composable
-private fun CheckScreen(original: String, readOnly: Boolean, onCancel: () -> Unit, onDone: (String) -> Unit) {
+private fun CheckScreen(
+    original: String,
+    readOnly: Boolean,
+    onCancel: () -> Unit,
+    onSettings: () -> Unit,
+    onDone: (String) -> Unit,
+) {
     val context = LocalContext.current
-    var value by remember { mutableStateOf(TextFieldValue(original, TextRange(original.length))) }
+    // Saved, because switching a language off in the settings restarts this process.
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(original, TextRange(original.length)))
+    }
     var issues by remember { mutableStateOf(emptyList<Issue>()) }
     // Ignored for this session: a rule's finding on a given piece of text.
     val ignored = remember { mutableStateListOf<Pair<String, String>>() }
@@ -267,6 +297,9 @@ private fun CheckScreen(original: String, readOnly: Boolean, onCancel: () -> Uni
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.checking), style = MaterialTheme.typography.labelMedium)
+                }
+                IconButton(onClick = onSettings) {
+                    Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings))
                 }
             }
             Surface(

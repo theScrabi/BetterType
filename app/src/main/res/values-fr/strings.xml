@@ -31,4 +31,5 @@
     <string name="checking">Vérification…</string>
     <string name="ignore">Ignorer</string>
     <string name="add_to_dictionary">Ajouter au dictionnaire</string>
+    <string name="settings">Paramètres</string>
 </resources>
