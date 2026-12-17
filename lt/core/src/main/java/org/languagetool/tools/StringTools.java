@@ -1015,4 +1015,61 @@ public final class StringTools {
     return IS_ANDROID ? regex.replace("(?U)", "") : regex;
   }
 
+  /**
+   * Characters whose full Unicode case folding is several characters (e.g. ß → ss, ﬁ → fi).
+   * Ignoring case, Android's ICU regex engine uses full case folding, so "fine" matches {@code ﬁ}
+   * and "dass" matches {@code daß}; the JDK only folds single characters. Same as Python's
+   * {@code [c for c in chars if len(c.casefold()) > 1]}, minus İ, whose JDK folding to i is wanted.
+   */
+  private static final String MULTI_CHAR_FOLDING = "ßŉǰΐΰևẖẗẘẙẚẞὐὒὔὖᾀᾁᾂᾃᾄᾅᾆᾇᾈᾉᾊᾋᾌᾍᾎᾏᾐᾑᾒᾓᾔᾕᾖᾗᾘᾙᾚᾛᾜᾝᾞᾟ" +
+    "ᾠᾡᾢᾣᾤᾥᾦᾧᾨᾩᾪᾫᾬᾭᾮᾯᾲᾳᾴᾶᾷᾼῂῃῄῆῇῌῒΐῖῗῢΰῤῦῧῲῳῴῶῷῼﬀﬁﬂﬃﬄﬅﬆﬓﬔﬕﬖﬗ";
+
+  /**
+   * Makes a case-insensitive regex match on Android as it does on the JVM: each literal character from
+   * {@link #MULTI_CHAR_FOLDING} becomes a case-sensitive group of its single-character case variants,
+   * e.g. {@code ﬁ} → {@code (?-i:[ﬁ])}, {@code ß} → {@code (?-i:[ßẞ])}. Classes with more members are
+   * left alone: ICU doesn't fold those to several characters. Escaped characters are not rewritten.
+   */
+  public static String withoutFullCaseFoldingOnAndroid(String regex, int flags) {
+    if (!IS_ANDROID || (flags & CASE_INSENSITIVE) == 0 || regex.chars().noneMatch(c -> MULTI_CHAR_FOLDING.indexOf(c) >= 0)) {
+      return regex;
+    }
+    StringBuilder sb = new StringBuilder(regex.length() + 16);
+    int classDepth = 0;
+    for (int i = 0; i < regex.length(); i++) {
+      char c = regex.charAt(i);
+      if (c == '\\' && i + 1 < regex.length()) {
+        int end = regex.charAt(i + 1) == 'Q' ? regex.indexOf("\\E", i + 2) : i;
+        end = end < 0 ? regex.length() : end + 2;
+        sb.append(regex, i, end);
+        i = end - 1;
+      } else if (classDepth == 0 && c == '[' && i + 2 < regex.length() && regex.charAt(i + 2) == ']'
+                 && MULTI_CHAR_FOLDING.indexOf(regex.charAt(i + 1)) >= 0) {
+        // a single-member class is a literal to ICU, so it gets folded too
+        sb.append(caseVariantsGroup(regex.charAt(i + 1)));
+        i += 2;
+      } else if (c == '[') {
+        classDepth++;
+        sb.append(c);
+      } else if (c == ']' && classDepth > 0) {
+        classDepth--;
+        sb.append(c);
+      } else if (classDepth == 0 && MULTI_CHAR_FOLDING.indexOf(c) >= 0) {
+        sb.append(caseVariantsGroup(c));
+      } else {
+        sb.append(c);
+      }
+    }
+    return sb.toString();
+  }
+
+  private static String caseVariantsGroup(char c) {
+    Set<Character> variants = new LinkedHashSet<>(Arrays.asList(c,
+      Character.toLowerCase(c), Character.toUpperCase(c), Character.toTitleCase(c)));
+    if (c == 'ß') variants.add('ẞ');  // the only character whose lowercase (ß) is in the list but not reached from it
+    StringBuilder sb = new StringBuilder("(?-i:[");
+    variants.forEach(sb::append);
+    return sb.append("])").toString();
+  }
+
 }

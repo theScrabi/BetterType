@@ -100,7 +100,8 @@ public abstract class StringMatcher {
     }
 
     // always compile the pattern to check it's well-formed
-    Pattern compiled = Pattern.compile(missingGroupsNeverMatch(pattern), caseSensitive ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    int flags = caseSensitive ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    Pattern compiled = Pattern.compile(StringTools.withoutFullCaseFoldingOnAndroid(missingGroupsNeverMatch(pattern), flags), flags);
 
     Set<String> possibleRegexpValues = getPossibleRegexpValues(pattern);
     if (possibleRegexpValues != null) {
